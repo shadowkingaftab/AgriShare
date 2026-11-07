@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum Role {
+  FARMER
+  OWNER
+  ADMIN
+}
+
+enum MachineCategory {
+  TRACTOR
+  HARVESTER
+  SPRAYER
+  PLOUGH
+  SEEDER
+  ROTAVATOR
+  PUMP
+  THRESHER
+  OTHER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  RETURNED
+  LATE
+  CANCELLED
+  COMPLETED
+}
+
+enum LedgerType {
+  TOPUP
+  BOOKING_HOLD
+  BOOKING_RELEASE
+  EARNING
+  LATE_FEE
+  DEPOSIT_REFUND
+  DEPOSIT_FORFEIT
+}
+
+enum PenaltyType {
+  LATE_RETURN
+  DAMAGE
+  NO_SHOW
+}
+
+enum WarningFrequency {
+  THREE
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  BOOKING_REMINDER
+  BOOKING_RETURN_REQUIRED
+  PENALTY_ASSIGNED
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  name      String?
+  email     String    @unique
+  role      Role      @default(FARMER)
+  trustScore Float    @default(5.0)
+  createdAt DateTime @default(now())
+
+  bookings       Booking[]       @relation("Bookings")
+  wallets        Wallet[]        @relation("Wallets")
+  warnings       Warning[]       @relation("Warnings")
+  penalties      Penalty[]       @relation("Penalties")
+  notifications  Notification[]  @relation("Notifications")
+  machines       Machine[]       @relation("MachineOwners")
+  ratings        Rating[]        @relation("Ratings")
+}
+
+model Machine {
+  id          Int         @id @default(autoincrement())
+  name        String
+  category    MachineCategory
+  description String?
+  dailyRate   Int         // paise per hour
+  isActive    Boolean     @default(true)
+  ownerId     Int
+
+  owner         User          @relation("MachineOwners", fields: [ownerId], references: [id])
+  bookings      Booking[]     @relation("Bookings")
+  images      MachineImage[] @relation("MachineImages")
+  locations   Location[]    @relation("MachineLocations")
+  availabilities Availability[] @relation("MachineAvailabilities")
+
+  @@index([category, isActive])
+}
+
+model MachineImage {
+  id        Int    @id @default(autoincrement())
+  machineId Int
+  machine   Machine @relation("MachineImages", fields: [machineId], references: [id])
+  url       String
+  isPrimary Boolean @default(false)
+  width     Int
+  height    Int
+}
+
+model Location {
+  id          Int     @id @default(autoincrement())
+  machineId   Int
+  machine     Machine @relation("MachineLocations", fields: [machineId], references: [id])
+  latitude    Float
+  longitude   Float
+  createdAt   DateTime @default(now())
+
+  @@index([machineId])
+}
+
+model Availability {
+  id          Int        @id @default(autoincrement())
+  machineId   Int
+  machine     Machine   @relation("MachineAvailabilities", fields: [machineId], references: [id])
+  isAvailable Boolean    @default(true)
+  startsAt    DateTime
+  endsAt      DateTime?
+
+  @@index([machineId])
+  @@unique([machineId, startsAt, endsAt])
+}
+
+model Booking {
+  id          Int          @id @default(autoincrement())
+  machineId   Int
+  machine     Machine      @relation("Bookings", fields: [machineId], references: [id])
+  userId      Int
+  user        User         @relation("Bookings", fields: [userId], references: [id])
+  startTime   DateTime
+  endTime     DateTime
+  status      BookingStatus @default(PENDING)
+  totalPaid   Int          // paise
+  lateFee     Int          // paise
+  createdAt   DateTime     @default(now())
+
+  ratings     Rating[]     @relation("Ratings")
+  @@index([machineId, startTime, endTime])
+}
+
+model Wallet {
+  id        Int     @id @default(autoincrement())
+  userId    Int     @unique
+  user      User    @relation("Wallets", fields: [userId], references: [id])
+  balance   Int      // paise
+  totalTopup Int     // paise
+  totalSpent Int     // paise
+  ledger    LedgerEntry[] @relation("LedgerEntries")
+}
+
+model LedgerEntry {
+  id          Int     @id @default(autoincrement())
+  walletId    Int
+  wallet      Wallet   @relation("LedgerEntries", fields: [walletId], references: [id])
+  type        LedgerType
+  amount      Int       // paise
+  description String?
+  createdAt   DateTime  @default(now())
+
+  @@index([walletId])
+}
+
+model Rating {
+  id        Int     @id @default(autoincrement())
+  bookingId Int     @unique
+  booking   Booking @relation("Ratings", fields: [bookingId], references: [id])
+  raterId   Int
+  rater     User    @relation("Ratings", fields: [raterId], references: [id])
+  rating    Int      // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([bookingId])
+}
+
+model Penalty {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  user      User    @relation("Penalties", fields: [userId], references: [id])
+  type      PenaltyType
+  amount    Int     // paise
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Warning {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  user      User    @relation("Warnings", fields: [userId], references: [id])
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  user      User    @relation("Notifications", fields: [userId], references: [id])
+  type      NotificationType
+  title     String
+  read      Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
