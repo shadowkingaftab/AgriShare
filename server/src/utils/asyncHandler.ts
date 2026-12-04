@@ -1,9 +1,13 @@
-/**
- * Higher-order function to wrap async handlers
- * and forward errors to Express error middleware.
- */
-export const asyncHandler = (fn: any) => {
-  return (req: any, res: any, next: any) => {
-    Promise.resolve(fn(req, res, next)).catch(next);
+import { NextFunction, Request, RequestHandler, Response } from "express";
+
+type AsyncRoute = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<unknown>;
+
+export const asyncHandler = (fn: AsyncRoute): RequestHandler => {
+  return (req, res, next) => {
+    void fn(req, res, next).catch(next);
   };
 };

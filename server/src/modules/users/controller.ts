@@ -1,11 +1,13 @@
 import { Request, Response } from "express";
-import { ErrorDTO } from "shared/types";
+import { getAuthenticatedUserId } from "../../middleware/auth";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { usersService } from "./service";
 
 export const usersController = {
-  getMe: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  updateMe: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
+  getMe: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await usersService.getMe(getAuthenticatedUserId(req)));
+  }),
+  updateMe: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await usersService.updateMe(getAuthenticatedUserId(req), req.body));
+  }),
 };

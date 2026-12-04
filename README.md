@@ -111,7 +111,7 @@ The tools below are free and open source. Hosting uses free tiers.
 
 ### Distance and payments
 
-- **Routing distance:** Uses the Haversine formula for straight-line distance and Dijkstra's algorithm over a location graph for road-like distance between hub nodes. An optional public OSRM demo server can be used, with Haversine as a fallback.
+- **Search distance:** Uses the Haversine formula for straight-line distance. Dijkstra's algorithm is available as a standalone graph utility; road routing is not yet connected to the API.
 - **Payments:** Uses a double-entry internal wallet. A `PaymentProvider` interface allows a real gateway to be added later. The project uses a mock provider, so no real money moves.
 
 ## Architecture
@@ -143,39 +143,42 @@ PostgreSQL (Prisma)            Local disk: uploads/
 
 ## DSA: The Algorithms Behind AgriShare
 
-Data structures and algorithms power real platform features.
+The server includes standalone data structure utilities. Search currently uses
+PostgreSQL filtering and Haversine distance; booking conflicts use a database
+overlap query. The trie, graph, heap, interval index, queue, and ranking helper
+are not yet wired into those routes.
 
 ### 1. Trie (prefix tree): machine name autocomplete
 
-- **Where:** `GET /search/suggest`, used by the search bar dropdown.
-- **Why:** Returns matching machine names as a farmer types, without scanning every machine.
+- **Where:** Standalone utility; `GET /search/suggest` currently uses a PostgreSQL name filter.
+- **Why:** Can provide prefix lookup without scanning every machine once connected to the route.
 - **Complexity:** Insert `O(L)`; prefix search `O(P + K)`, where `L` is word length, `P` is prefix length, and `K` is the number of results returned. Space: `O(total characters)`.
 - **Example:** Typing `"tra"` returns “Tractor 45 HP”, “Trailer”, and similar matches in a few microseconds.
 
 ### 2. Dijkstra's shortest path: distance through the location graph
 
-- **Where:** Road distance between a farmer's hub and a machine's hub.
+- **Where:** Standalone weighted-graph utility; not currently used by search.
 - **Why:** Villages and hubs form a graph with weighted roads. Dijkstra finds the shortest route rather than only the straight-line distance.
 - **Complexity:** `O((V + E) log V)` with a binary heap.
 - **Example:** The path from Village A to Hub C through B costs 6.2 km, shorter than the direct 7.5 km edge.
 
 ### 3. Max-heap / priority queue: top-K ranking
 
-- **Where:** Building the Cheapest, Nearest, and Best Balance views.
+- **Where:** Standalone utility; live search currently sorts by distance when coordinates are supplied.
 - **Why:** Returns the best `K` machines without sorting all results.
 - **Complexity:** Push and pop: `O(log n)`. Top-K selection: `O(n log K)`.
 - **Example:** From 500 matching machines, the top 10 are selected in one pass with a heap of size 10.
 
 ### 4. Interval index with binary search: booking conflict detection
 
-- **Where:** Booking creation and search filtering.
+- **Where:** Standalone utility; booking creation uses a PostgreSQL overlap query.
 - **Why:** Checks whether a requested time window overlaps an existing booking. Intervals are half-open, `[start, end)`, so a booking ending at 10:00 does not conflict with one starting at 10:00.
-- **Complexity:** Overlap check `O(log n + k)`, where `k` is the number of overlapping intervals found. Insert: `O(n)` worst case for array shifting.
+- **Complexity:** Overlap query and insertion are `O(n)` with the current sorted-array implementation.
 - **Example:** If a booking exists from 9:00–11:00, a request for 10:30–12:00 is rejected, while a request for 11:00–12:00 is accepted.
 
 ### 5. FIFO queue: fair booking order
 
-- **Where:** Per-machine booking requests.
+- **Where:** Standalone FIFO utility; owner requests are currently ordered by creation time in PostgreSQL.
 - **Why:** When two farmers request the same machine at the same moment, the first request is processed first.
 - **Complexity:** Enqueue and dequeue: `O(1)`.
 
@@ -186,7 +189,7 @@ Data structures and algorithms power real platform features.
 
 ### 7. Min-max normalization and weighted scoring: the ranking formula
 
-- **Where:** The Best Balance view and the weight slider.
+- **Where:** Standalone ranking helper; price/distance/rating controls are not yet connected to the search UI.
 - **Why:** Price (rupees), distance (km), and rating (1–5) use different units. Normalization puts them on one 0-to-1 scale before combining.
 
 ```text
@@ -215,7 +218,7 @@ Lower price and distance score higher; higher rating scores higher. Weights are 
 | Heap push/pop | `O(log n)` | `O(n)` |
 | Top-K selection | `O(n log K)` | `O(K)` |
 | Dijkstra | `O((V + E) log V)` | `O(V)` |
-| Interval overlap check | `O(log n + k)` | `O(1)` |
+| Interval overlap query | `O(n)` | `O(n)` |
 | FIFO enqueue/dequeue | `O(1)` | `O(n)` |
 | Min-max normalization | `O(n)` | `O(n)` |
 | Haversine | `O(1)` | `O(1)` |
@@ -272,6 +275,8 @@ agrishare/
 
 ## Setup
 
+For hosted deployment instructions, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ### Requirements
 
 - Node.js 20+
@@ -296,7 +301,6 @@ docker compose up -d
 cd server
 npm install
 npx prisma migrate dev
-npm run seed
 npm run dev
 ```
 
@@ -309,16 +313,6 @@ npm run dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173).
-
-### Demo accounts
-
-These accounts are created by the seed:
-
-| Role | Phone | Password |
-| --- | --- | --- |
-| Owner | `9000000001` | `password123` |
-| Farmer | `9000000011` | `password123` |
-| Admin | `9000000021` | `password123` |
 
 ## Install as an App
 
@@ -334,6 +328,7 @@ These accounts are created by the seed:
 
 ## Known Limitations
 
+- The client currently provides public machine search. Login, booking, owner, wallet, and admin workflows are available through the API but do not yet have complete client screens.
 - Payments are simulated; no real money moves.
 - Uploaded images are stored on local disk. For production, move them to object storage.
 - Road distance uses a demo graph of hubs. Coverage grows as more locations are added.

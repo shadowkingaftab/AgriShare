@@ -1,11 +1,16 @@
 import { Request, Response } from "express";
-import { ErrorDTO } from "shared/types";
+import { getAuthenticatedUserId } from "../../middleware/auth";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { walletService } from "./service";
 
 export const walletController = {
-  getWallet: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  topupWallet: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
+  getWallet: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await walletService.getWallet(getAuthenticatedUserId(req)));
+  }),
+  topupWallet: asyncHandler(async (req: Request, res: Response) => {
+    const { amount } = req.body as { amount: number };
+    res.status(201).json(
+      await walletService.topup(getAuthenticatedUserId(req), amount),
+    );
+  }),
 };

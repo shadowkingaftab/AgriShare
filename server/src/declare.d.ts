@@ -4,6 +4,10 @@ declare global {
   namespace Express {
     interface Request {
       id?: string;
+      user?: {
+        id: number;
+        role: "FARMER" | "OWNER" | "ADMIN";
+      };
     }
   }
 }

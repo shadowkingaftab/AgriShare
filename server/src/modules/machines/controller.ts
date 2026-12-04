@@ -1,20 +1,41 @@
 import { Request, Response } from "express";
-import { ErrorDTO } from "shared/types";
+import { getAuthenticatedUserId } from "../../middleware/auth";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { machinesService } from "./service";
 
 export const machinesController = {
-  createMachine: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  getMyMachines: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  updateMachine: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  deleteMachine: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  updateAvailability: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
+  createMachine: asyncHandler(async (req: Request, res: Response) => {
+    res.status(201).json(
+      await machinesService.create(getAuthenticatedUserId(req), req.body),
+    );
+  }),
+  getMyMachines: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await machinesService.getMine(getAuthenticatedUserId(req)));
+  }),
+  updateMachine: asyncHandler(async (req: Request, res: Response) => {
+    res.json(
+      await machinesService.update(
+        getAuthenticatedUserId(req),
+        Number(req.params.id),
+        req.body,
+      ),
+    );
+  }),
+  deleteMachine: asyncHandler(async (req: Request, res: Response) => {
+    res.json(
+      await machinesService.remove(
+        getAuthenticatedUserId(req),
+        Number(req.params.id),
+      ),
+    );
+  }),
+  updateAvailability: asyncHandler(async (req: Request, res: Response) => {
+    res.json(
+      await machinesService.setAvailability(
+        getAuthenticatedUserId(req),
+        Number(req.params.id),
+        req.body.isAvailable as boolean,
+      ),
+    );
+  }),
 };

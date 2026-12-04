@@ -1,10 +1,21 @@
-import "./src/app.ts";
+import { app } from "./app";
+import { prisma } from "./config/db";
+import { env } from "./config/env";
+import logger from "./config/logger";
+import { scheduler } from "./jobs/scheduler";
 
-/**
- * Entry point for the AgriShare server.
- * Starts the Express application on the configured PORT.
- * 
- * @summary Server startup file
- * @complexity O(1) - single operation
- * @space O(1) - constant space
- */
+const server = app.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, "AgriShare API listening");
+  scheduler.start();
+});
+
+const shutdown = (signal: string) => {
+  logger.info({ signal }, "Shutting down API");
+  scheduler.stop();
+  server.close(() => {
+    void prisma.$disconnect().then(() => process.exit(0));
+  });
+};
+
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));

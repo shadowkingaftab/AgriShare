@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -27,6 +28,7 @@ enum MachineCategory {
 
 enum BookingStatus {
   PENDING
+  REJECTED
   CONFIRMED
   ACTIVE
   RETURNED
@@ -63,12 +65,15 @@ enum NotificationType {
 }
 
 model User {
-  id        Int       @id @default(autoincrement())
-  name      String?
-  email     String    @unique
-  role      Role      @default(FARMER)
-  trustScore Float    @default(5.0)
-  createdAt DateTime @default(now())
+  id           Int       @id @default(autoincrement())
+  name         String?
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(FARMER)
+  trustScore   Float     @default(5.0)
+  suspendedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   bookings       Booking[]       @relation("Bookings")
   wallets        Wallet[]        @relation("Wallets")
@@ -139,6 +144,7 @@ model Booking {
   startTime   DateTime
   endTime     DateTime
   status      BookingStatus @default(PENDING)
+  purpose     String?
   totalPaid   Int          // paise
   lateFee     Int          // paise
   createdAt   DateTime     @default(now())
@@ -151,9 +157,9 @@ model Wallet {
   id        Int     @id @default(autoincrement())
   userId    Int     @unique
   user      User    @relation("Wallets", fields: [userId], references: [id])
-  balance   Int      // paise
-  totalTopup Int     // paise
-  totalSpent Int     // paise
+  balance   Int      @default(0) // paise
+  totalTopup Int     @default(0) // paise
+  totalSpent Int     @default(0) // paise
   ledger    LedgerEntry[] @relation("LedgerEntries")
 }
 

@@ -1,20 +1,28 @@
 import { Request, Response } from "express";
-import { ErrorDTO } from "shared/types";
+import { getAuthenticatedUserId } from "../../middleware/auth";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { adminService } from "./service";
 
 export const adminController = {
-  getOverview: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  getUsers: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  suspendUser: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  unsuspendUser: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  getPenalties: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
+  getOverview: asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await adminService.getOverview());
+  }),
+  getUsers: asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await adminService.getUsers());
+  }),
+  suspendUser: asyncHandler(async (req: Request, res: Response) => {
+    res.json(
+      await adminService.suspendUser(
+        getAuthenticatedUserId(req),
+        Number(req.params.id),
+        req.body.reason as string,
+      ),
+    );
+  }),
+  unsuspendUser: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await adminService.unsuspendUser(Number(req.params.id)));
+  }),
+  getPenalties: asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await adminService.getPenalties());
+  }),
 };

@@ -1,11 +1,12 @@
 import { Request, Response } from "express";
-import { ErrorDTO } from "shared/types";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { searchService } from "./service";
 
 export const searchController = {
-  suggest: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
-  search: async (req: Request, res: Response) => {
-    res.status(500).json({ error: { code: "not.implemented", message: "NOT_IMPLEMENTED" } } as ErrorDTO);
-  },
+  suggest: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await searchService.suggest(req.query as never));
+  }),
+  search: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await searchService.search(req.query as never));
+  }),
 };

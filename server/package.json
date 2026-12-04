@@ -1,12 +1,12 @@
 {
   "name": "agri-share-server",
   "version": "1.0.0",
-  "main": "dist/server.js",
-  "type": "module",
+  "main": "dist/src/server.js",
+  "type": "commonjs",
   "scripts": {
-    "dev": "tsx src/app.ts",
-    "build": "tsc && vite build",
-    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "prisma migrate deploy && node dist/src/server.js",
     "test": "vitest run",
     "lint": "eslint ."
   },
@@ -16,8 +16,11 @@
   "dependencies": {
     "@prisma/client": "^5.15.0",
     "cors": "^2.8.6",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.6.1",
     "express": "^4.18.2",
     "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
     "pino": "^10.4.0",
     "prisma": "^5.15.0",
     "zod": "^4.6.7"
@@ -25,6 +28,7 @@
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.25",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20.19.43",
     "prisma": "^5.15.0",
     "tsx": "^4.7.0",

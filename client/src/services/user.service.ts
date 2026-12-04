@@ -1,4 +1,11 @@
+import { apiRequest } from "./http";
+import type { User } from "./auth.service";
+
 export const userService = {
-  getProfile: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
-  updateProfile: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
+  getProfile: () => apiRequest<User>("/users/me"),
+  updateProfile: (input: { name?: string; email?: string }) =>
+    apiRequest<User>("/users/me", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
 };
