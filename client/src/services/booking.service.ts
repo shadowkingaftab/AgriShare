@@ -5,3 +5,4 @@ export const bookingService = {
   startBooking: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
   returnBooking: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
   cancelBooking: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
+};

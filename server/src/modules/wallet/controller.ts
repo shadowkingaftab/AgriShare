@@ -1,3 +1,4 @@
+import { Request, Response } from "express";
 import { ErrorDTO } from "shared/types";
 
 export const walletController = {

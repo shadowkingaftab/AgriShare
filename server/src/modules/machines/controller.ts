@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { ErrorDTO } from "../../types";
+import { ErrorDTO } from "shared/types";
 
 export const machinesController = {
   createMachine: async (req: Request, res: Response) => {

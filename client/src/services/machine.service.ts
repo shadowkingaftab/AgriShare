@@ -3,3 +3,4 @@ export const machineService = {
   createMachine: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
   updateMachine: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
   deleteMachine: () => Promise.reject(new Error("NOT_IMPLEMENTED")),
+};

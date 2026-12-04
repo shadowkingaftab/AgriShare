@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.adminRoutes = void 0;
+const express_1 = require("express");
+const controller_1 = require("../admin/controller");
+const router = (0, express_1.Router)();
+exports.adminRoutes = router;
+router.get("/overview", controller_1.adminController.getOverview);
+router.get("/users", controller_1.adminController.getUsers);
+router.post("/users/:id/suspend", controller_1.adminController.suspendUser);
+router.post("/users/:id/unsuspend", controller_1.adminController.unsuspendUser);
+router.get("/penalties", controller_1.adminController.getPenalties);

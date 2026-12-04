@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.machinesRoutes = void 0;
+const express_1 = require("express");
+const controller_1 = require("../machines/controller");
+const router = (0, express_1.Router)();
+exports.machinesRoutes = router;
+router.post("/", controller_1.machinesController.createMachine);
+router.get("/mine", controller_1.machinesController.getMyMachines);
+router.patch("/:id", controller_1.machinesController.updateMachine);
+router.delete("/:id", controller_1.machinesController.deleteMachine);
+router.post("/:id/availability", controller_1.machinesController.updateAvailability);
