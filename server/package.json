@@ -1,3 +1,4 @@
+
 {
   "name": "agri-share-server",
   "version": "1.0.0",
@@ -5,8 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc -p tsconfig.json",
-    "start": "prisma migrate deploy && node dist/src/server.js",
+    "build": "node ./node_modules/prisma/build/index.js generate && tsc -p tsconfig.json",
+    "start": "node ./node_modules/prisma/build/index.js migrate deploy && node dist/src/server.js",
     "test": "vitest run",
     "lint": "eslint ."
   },
