@@ -24,7 +24,7 @@ const { transaction, prismaMock } = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../src/config/db", () => ({ prisma: prismaMock }));
+vi.mock("../../config/db", () => ({ prisma: prismaMock }));
 
 import { BookingStatus } from "../../generated/prisma";
 import { bookingsService } from "../../modules/bookings/service";

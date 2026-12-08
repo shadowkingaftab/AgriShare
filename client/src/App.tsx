@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import "./App.css";
 import { searchService } from "./services/search.service";
 import type { MachineSummary } from "./services/search.service";
+import { RentalDialog } from "./components/booking/RentalDialog";
 
 const categories = [
   { label: "All equipment", value: "" },
@@ -12,6 +13,16 @@ const categories = [
   { label: "Rotavators", value: "ROTAVATOR" },
 ];
 
+const machineImages: Record<string, string> = {
+  TRACTOR: "/images/machines/tractor.svg",
+  HARVESTER: "/images/machines/harvester.svg",
+  SPRAYER: "/images/machines/sprayer.svg",
+  ROTAVATOR: "/images/machines/rotavator.svg",
+  SEEDER: "/images/machines/seeder.svg",
+  PLOUGH: "/images/machines/plough.svg",
+  PUMP: "/images/machines/pump.svg",
+};
+
 function App() {
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
@@ -19,6 +30,7 @@ function App() {
   const [machines, setMachines] = useState<MachineSummary[]>([]);
   const [loadingMachines, setLoadingMachines] = useState(true);
   const [machineError, setMachineError] = useState("");
+  const [selectedMachine, setSelectedMachine] = useState<MachineSummary | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -187,41 +199,58 @@ function App() {
           <p className="machine-loading" role="status">Loading available machines…</p>
         )}
         <div className="machine-grid">
-          {!loadingMachines && !machineError && machines.map((machine) => (
-            <article className="machine-card" key={machine.id}>
-              <div className={`machine-visual ${visualColor(machine.category)}`}>
-                {machine.ownerTrustScore >= 4.8 && (
-                  <span className="machine-badge">Top rated</span>
-                )}
-                <span className="machine-monogram">
-                  {machine.name.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="machine-type">{formatCategory(machine.category)}</span>
-              </div>
-              <div className="machine-info">
-                <div className="machine-title-row">
-                  <h3>{machine.name}</h3>
-                  <span className="rating">★ {machine.ownerTrustScore.toFixed(1)}</span>
+          {!loadingMachines && !machineError && machines.map((machine) => {
+            const fallbackImage =
+              machineImages[machine.category] ?? "/images/machines/equipment.svg";
+            return (
+              <article className="machine-card" key={machine.id}>
+                <div className={`machine-visual ${visualColor(machine.category)}`}>
+                  <img
+                    className="machine-photo"
+                    src={machine.imageUrl || fallbackImage}
+                    alt={machine.name}
+                    onError={(event) => {
+                      if (event.currentTarget.getAttribute("src") !== fallbackImage) {
+                        event.currentTarget.src = fallbackImage;
+                      }
+                    }}
+                  />
+                  {machine.ownerTrustScore >= 4.8 && (
+                    <span className="machine-badge">Top rated</span>
+                  )}
+                  <span className="machine-type">{formatCategory(machine.category)}</span>
                 </div>
-                <p className="machine-location">
-                  <span>⌖</span>{" "}
-                  {machine.location
-                    ? `${machine.location.latitude.toFixed(2)}, ${machine.location.longitude.toFixed(2)}`
-                    : "Location not set"}
-                  {machine.ownerName ? ` · ${machine.ownerName}` : ""}
-                </p>
-                <div className="machine-price">
-                  <span>
-                    <strong>
-                      ₹{Math.round(machine.dailyRate / 100).toLocaleString("en-IN")}
-                    </strong>{" "}
-                    / hour
-                  </span>
-                  <a href="#owners" aria-label={`Learn more about ${machine.name}`}>View <span>→</span></a>
+                <div className="machine-info">
+                  <div className="machine-title-row">
+                    <h3>{machine.name}</h3>
+                    <span className="rating">★ {machine.ownerTrustScore.toFixed(1)}</span>
+                  </div>
+                  <p className="machine-location">
+                    <span>⌖</span>{" "}
+                    {machine.location
+                      ? `${machine.location.latitude.toFixed(2)}, ${machine.location.longitude.toFixed(2)}`
+                      : "Location not set"}
+                    {machine.ownerName ? ` · ${machine.ownerName}` : ""}
+                  </p>
+                  <div className="machine-price">
+                    <span>
+                      <strong>
+                        ₹{Math.round(machine.dailyRate / 100).toLocaleString("en-IN")}
+                      </strong>{" "}
+                      / hour
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Rent ${machine.name}`}
+                      onClick={() => setSelectedMachine(machine)}
+                    >
+                      Rent <span>→</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
           {!loadingMachines && !machineError && machines.length === 0 && (
             <p className="empty-results">
               No matching machines are listed yet. Try another search or check back soon.
@@ -256,6 +285,12 @@ function App() {
         <p>Rooted in community. Growing together.</p>
         <span>© 2026 AgriShare</span>
       </footer>
+      {selectedMachine && (
+        <RentalDialog
+          machine={selectedMachine}
+          onClose={() => setSelectedMachine(null)}
+        />
+      )}
     </main>
   );
 }

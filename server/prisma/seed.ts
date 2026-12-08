@@ -32,6 +32,7 @@ type MachineSeed = {
   dailyRate: number;
   latitude: number;
   longitude: number;
+  imageUrl: string;
 };
 
 const machines: MachineSeed[] = [
@@ -44,6 +45,7 @@ const machines: MachineSeed[] = [
     dailyRate: 85000,
     latitude: 12.522,
     longitude: 76.897,
+    imageUrl: "/images/machines/tractor.svg",
   },
   {
     seedKey: "agrishare-demo-tractor-mysuru",
@@ -54,6 +56,7 @@ const machines: MachineSeed[] = [
     dailyRate: 110000,
     latitude: 12.296,
     longitude: 76.639,
+    imageUrl: "/images/machines/tractor.svg",
   },
   {
     seedKey: "agrishare-demo-tractor-tumakuru",
@@ -64,6 +67,7 @@ const machines: MachineSeed[] = [
     dailyRate: 95000,
     latitude: 13.341,
     longitude: 77.101,
+    imageUrl: "/images/machines/tractor.svg",
   },
   {
     seedKey: "agrishare-demo-harvester-maddur",
@@ -74,6 +78,7 @@ const machines: MachineSeed[] = [
     dailyRate: 280000,
     latitude: 12.583,
     longitude: 77.042,
+    imageUrl: "/images/machines/harvester.svg",
   },
   {
     seedKey: "agrishare-demo-harvester-srirangapatna",
@@ -84,6 +89,7 @@ const machines: MachineSeed[] = [
     dailyRate: 250000,
     latitude: 12.422,
     longitude: 76.684,
+    imageUrl: "/images/machines/harvester.svg",
   },
   {
     seedKey: "agrishare-demo-sprayer-hassan",
@@ -94,6 +100,7 @@ const machines: MachineSeed[] = [
     dailyRate: 60000,
     latitude: 13.007,
     longitude: 76.096,
+    imageUrl: "/images/machines/sprayer.svg",
   },
   {
     seedKey: "agrishare-demo-sprayer-channarayapatna",
@@ -104,6 +111,7 @@ const machines: MachineSeed[] = [
     dailyRate: 25000,
     latitude: 12.906,
     longitude: 76.388,
+    imageUrl: "/images/machines/sprayer.svg",
   },
   {
     seedKey: "agrishare-demo-rotavator-kolar",
@@ -114,6 +122,7 @@ const machines: MachineSeed[] = [
     dailyRate: 70000,
     latitude: 13.136,
     longitude: 78.129,
+    imageUrl: "/images/machines/rotavator.svg",
   },
   {
     seedKey: "agrishare-demo-rotavator-ramanagara",
@@ -124,6 +133,7 @@ const machines: MachineSeed[] = [
     dailyRate: 65000,
     latitude: 12.715,
     longitude: 77.281,
+    imageUrl: "/images/machines/rotavator.svg",
   },
   {
     seedKey: "agrishare-demo-seeder-chikkaballapur",
@@ -134,6 +144,7 @@ const machines: MachineSeed[] = [
     dailyRate: 55000,
     latitude: 13.435,
     longitude: 77.731,
+    imageUrl: "/images/machines/seeder.svg",
   },
   {
     seedKey: "agrishare-demo-plough-hassan",
@@ -144,6 +155,7 @@ const machines: MachineSeed[] = [
     dailyRate: 45000,
     latitude: 13.08,
     longitude: 76.49,
+    imageUrl: "/images/machines/plough.svg",
   },
   {
     seedKey: "agrishare-demo-pump-chitradurga",
@@ -154,8 +166,28 @@ const machines: MachineSeed[] = [
     dailyRate: 30000,
     latitude: 14.225,
     longitude: 76.398,
+    imageUrl: "/images/machines/pump.svg",
   },
 ];
+
+const ensurePrimaryImage = async (machineId: number, imageUrl: string) => {
+  const primaryImage = await prisma.machineImage.findFirst({
+    where: { machineId, isPrimary: true },
+    select: { id: true },
+  });
+  if (primaryImage) return false;
+
+  await prisma.machineImage.create({
+    data: {
+      machineId,
+      url: imageUrl,
+      isPrimary: true,
+      width: 800,
+      height: 450,
+    },
+  });
+  return true;
+};
 
 const seed = async () => {
   let usersCreated = 0;
@@ -164,6 +196,7 @@ const seed = async () => {
   let machinesAlreadyPresent = 0;
   let inactiveSeedMachines = 0;
   let legacySeedKeysAdded = 0;
+  let imagesCreated = 0;
 
   const ownerIds = new Map<string, number>();
 
@@ -222,6 +255,9 @@ const seed = async () => {
     if (existing) {
       machinesAlreadyPresent += 1;
       if (!existing.isActive) inactiveSeedMachines += 1;
+      if (await ensurePrimaryImage(existing.id, machine.imageUrl)) {
+        imagesCreated += 1;
+      }
       continue;
     }
 
@@ -248,9 +284,18 @@ const seed = async () => {
             startsAt: new Date(),
           },
         },
+        images: {
+          create: {
+            url: machine.imageUrl,
+            isPrimary: true,
+            width: 800,
+            height: 450,
+          },
+        },
       },
     });
     machinesCreated += 1;
+    imagesCreated += 1;
   }
 
   console.log(
@@ -262,6 +307,7 @@ const seed = async () => {
         machinesAlreadyPresent,
         inactiveSeedMachines,
         legacySeedKeysAdded,
+        imagesCreated,
         categoriesIncluded: [
           "TRACTOR",
           "HARVESTER",
