@@ -24,6 +24,7 @@ const owners = [
 ] as const;
 
 type MachineSeed = {
+  seedKey: string;
   ownerEmail: (typeof owners)[number]["email"];
   name: string;
   category: MachineCategory;
@@ -35,6 +36,7 @@ type MachineSeed = {
 
 const machines: MachineSeed[] = [
   {
+    seedKey: "agrishare-demo-tractor-mandya",
     ownerEmail: owners[0].email,
     name: "Mahindra 575 DI 45 HP Tractor",
     category: MachineCategory.TRACTOR,
@@ -44,6 +46,7 @@ const machines: MachineSeed[] = [
     longitude: 76.897,
   },
   {
+    seedKey: "agrishare-demo-tractor-mysuru",
     ownerEmail: owners[1].email,
     name: "John Deere 5050D 50 HP Tractor",
     category: MachineCategory.TRACTOR,
@@ -53,6 +56,7 @@ const machines: MachineSeed[] = [
     longitude: 76.639,
   },
   {
+    seedKey: "agrishare-demo-tractor-tumakuru",
     ownerEmail: owners[2].email,
     name: "Swaraj 744 FE 48 HP Tractor",
     category: MachineCategory.TRACTOR,
@@ -62,6 +66,7 @@ const machines: MachineSeed[] = [
     longitude: 77.101,
   },
   {
+    seedKey: "agrishare-demo-harvester-maddur",
     ownerEmail: owners[0].email,
     name: "Preet 987 Combine Harvester",
     category: MachineCategory.HARVESTER,
@@ -71,6 +76,7 @@ const machines: MachineSeed[] = [
     longitude: 77.042,
   },
   {
+    seedKey: "agrishare-demo-harvester-srirangapatna",
     ownerEmail: owners[1].email,
     name: "Mahindra Paddy Master Harvester",
     category: MachineCategory.HARVESTER,
@@ -80,6 +86,7 @@ const machines: MachineSeed[] = [
     longitude: 76.684,
   },
   {
+    seedKey: "agrishare-demo-sprayer-hassan",
     ownerEmail: owners[2].email,
     name: "Tractor-Mounted 600 L Boom Sprayer",
     category: MachineCategory.SPRAYER,
@@ -89,6 +96,7 @@ const machines: MachineSeed[] = [
     longitude: 76.096,
   },
   {
+    seedKey: "agrishare-demo-sprayer-channarayapatna",
     ownerEmail: owners[0].email,
     name: "16 L Battery Knapsack Sprayer",
     category: MachineCategory.SPRAYER,
@@ -98,6 +106,7 @@ const machines: MachineSeed[] = [
     longitude: 76.388,
   },
   {
+    seedKey: "agrishare-demo-rotavator-kolar",
     ownerEmail: owners[1].email,
     name: "Shaktiman 7 ft Rotavator",
     category: MachineCategory.ROTAVATOR,
@@ -107,6 +116,7 @@ const machines: MachineSeed[] = [
     longitude: 78.129,
   },
   {
+    seedKey: "agrishare-demo-rotavator-ramanagara",
     ownerEmail: owners[2].email,
     name: "Fieldking 6 ft Rotavator",
     category: MachineCategory.ROTAVATOR,
@@ -116,6 +126,7 @@ const machines: MachineSeed[] = [
     longitude: 77.281,
   },
   {
+    seedKey: "agrishare-demo-seeder-chikkaballapur",
     ownerEmail: owners[0].email,
     name: "9 Row Precision Seed Drill",
     category: MachineCategory.SEEDER,
@@ -125,6 +136,7 @@ const machines: MachineSeed[] = [
     longitude: 77.731,
   },
   {
+    seedKey: "agrishare-demo-plough-hassan",
     ownerEmail: owners[1].email,
     name: "Three Furrow Mouldboard Plough",
     category: MachineCategory.PLOUGH,
@@ -134,6 +146,7 @@ const machines: MachineSeed[] = [
     longitude: 76.49,
   },
   {
+    seedKey: "agrishare-demo-pump-chitradurga",
     ownerEmail: owners[2].email,
     name: "3 HP Submersible Irrigation Pump",
     category: MachineCategory.PUMP,
@@ -150,6 +163,7 @@ const seed = async () => {
   let machinesCreated = 0;
   let machinesAlreadyPresent = 0;
   let inactiveSeedMachines = 0;
+  let legacySeedKeysAdded = 0;
 
   const ownerIds = new Map<string, number>();
 
@@ -182,10 +196,28 @@ const seed = async () => {
       throw new Error(`Missing seeded owner for ${machine.name}`);
     }
 
-    const existing = await prisma.machine.findFirst({
-      where: { ownerId, name: machine.name },
+    let existing = await prisma.machine.findUnique({
+      where: { seedKey: machine.seedKey },
       select: { id: true, isActive: true },
     });
+
+    if (!existing) {
+      const legacyMachine = await prisma.machine.findFirst({
+        where: { ownerId, name: machine.name },
+        select: { id: true, isActive: true, seedKey: true },
+      });
+
+      if (legacyMachine) {
+        if (legacyMachine.seedKey === null) {
+          await prisma.machine.update({
+            where: { id: legacyMachine.id },
+            data: { seedKey: machine.seedKey },
+          });
+          legacySeedKeysAdded += 1;
+        }
+        existing = legacyMachine;
+      }
+    }
 
     if (existing) {
       machinesAlreadyPresent += 1;
@@ -193,8 +225,11 @@ const seed = async () => {
       continue;
     }
 
-    await prisma.machine.create({
-      data: {
+    await prisma.machine.upsert({
+      where: { seedKey: machine.seedKey },
+      update: {},
+      create: {
+        seedKey: machine.seedKey,
         name: machine.name,
         category: machine.category,
         description: machine.description,
@@ -226,6 +261,7 @@ const seed = async () => {
         machinesCreated,
         machinesAlreadyPresent,
         inactiveSeedMachines,
+        legacySeedKeysAdded,
         categoriesIncluded: [
           "TRACTOR",
           "HARVESTER",

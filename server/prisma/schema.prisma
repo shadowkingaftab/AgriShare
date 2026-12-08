@@ -86,6 +86,7 @@ model User {
 
 model Machine {
   id          Int         @id @default(autoincrement())
+  seedKey     String?     @unique
   name        String
   category    MachineCategory
   description String?

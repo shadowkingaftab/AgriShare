@@ -29,16 +29,22 @@ health check; the endpoint checks database connectivity.
 The sample seed is opt-in; migrations do not insert data. It creates reserved
 demo owner accounts and up to 12 active equipment listings with locations and
 availability. Re-running it reuses those users and skips matching listings
-instead of changing existing records. It does not create bookings or synthetic
-wallet balances.
+instead of changing existing records. A nullable unique `Machine.seedKey`
+column identifies these listings; its additive migration leaves existing
+records unchanged and is applied by Render's normal `prisma migrate deploy`
+startup command. The seed does not create bookings or synthetic wallet
+balances.
 
 Run this only after confirming `DATABASE_URL` points to the intended database.
-From the Render Shell (service root is `server`) or a local terminal where
-`DATABASE_URL` is already set, run:
+Render applies the additive seed-key migration on startup. In the Render Shell
+(service root is `server`), run:
 
 ```powershell
 npm run db:seed
 ```
+
+For a local terminal connected to the same database, run
+`npx prisma migrate deploy` first, then run `npm run db:seed`.
 
 The command generates Prisma Client and invokes the configured Prisma seed.
 It prints created/existing counts and does not print `DATABASE_URL`.
