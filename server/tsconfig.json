@@ -14,5 +14,5 @@
     "lib": ["ES2022"]
   },
   "include": ["src/**/*", "shared/types.ts", "shared/constants.ts"],
-  "exclude": ["node_modules", "dist", "tests"]
+  "exclude": ["node_modules", "dist", "src/tests"]
 }

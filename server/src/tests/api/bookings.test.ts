@@ -26,8 +26,8 @@ const { transaction, prismaMock } = vi.hoisted(() => {
 
 vi.mock("../../src/config/db", () => ({ prisma: prismaMock }));
 
-import { BookingStatus } from "../../src/generated/prisma";
-import { bookingsService } from "../../src/modules/bookings/service";
+import { BookingStatus } from "../../generated/prisma";
+import { bookingsService } from "../../modules/bookings/service";
 
 describe("booking state transitions", () => {
   beforeEach(() => {

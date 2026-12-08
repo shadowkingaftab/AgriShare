@@ -24,6 +24,25 @@ The API build generates Prisma Client. Each server start runs
 `prisma migrate deploy` before serving traffic. Render uses `/health` as its
 health check; the endpoint checks database connectivity.
 
+## Explicit sample data seed
+
+The sample seed is opt-in; migrations do not insert data. It creates reserved
+demo owner accounts and up to 12 active equipment listings with locations and
+availability. Re-running it reuses those users and skips matching listings
+instead of changing existing records. It does not create bookings or synthetic
+wallet balances.
+
+Run this only after confirming `DATABASE_URL` points to the intended database.
+From the Render Shell (service root is `server`) or a local terminal where
+`DATABASE_URL` is already set, run:
+
+```powershell
+npm run db:seed
+```
+
+The command generates Prisma Client and invokes the configured Prisma seed.
+It prints created/existing counts and does not print `DATABASE_URL`.
+
 ## 3. Deploy the client to Vercel
 
 1. Import the same repository into Vercel.

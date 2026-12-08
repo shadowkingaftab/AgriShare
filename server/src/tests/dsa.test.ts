@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BookingQueue } from "../src/dsa/bookingQueue";
-import { dijkstra } from "../src/dsa/dijkstra";
-import { Graph } from "../src/dsa/graph";
-import { IntervalIndex } from "../src/dsa/intervalIndex";
-import { MaxHeap } from "../src/dsa/maxHeap";
-import { rankingEngine } from "../src/dsa/rankingEngine";
-import { Trie } from "../src/dsa/trie";
+import { BookingQueue } from "../dsa/bookingQueue";
+import { dijkstra } from "../dsa/dijkstra";
+import { Graph } from "../dsa/graph";
+import { IntervalIndex } from "../dsa/intervalIndex";
+import { MaxHeap } from "../dsa/maxHeap";
+import { rankingEngine } from "../dsa/rankingEngine";
+import { Trie } from "../dsa/trie";
 
 describe("data structures", () => {
   it("extracts max-heap values in descending order", () => {
