@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "node ./node_modules/prisma/build/index.js generate && tsc -p tsconfig.json",
+    "build": "node ./node_modules/prisma/build/index.js generate && tsc -p tsconfig.json && node -e \"require('node:fs').cpSync('src/generated/prisma','dist/src/generated/prisma',{recursive:true})\"",
     "start": "node ./node_modules/prisma/build/index.js migrate deploy && node dist/src/server.js",
     "test": "vitest run",
     "lint": "eslint ."
