@@ -1,6 +1,7 @@
 import { MachineCategory, Prisma } from "../../generated/prisma";
 import { prisma } from "../../config/db";
 import { geo } from "../../dsa/geo";
+import { rankMachines, SearchSort } from "../../dsa/rankingEngine";
 import { machineToSummary } from "../machines/service";
 
 type SearchInput = {
@@ -9,22 +10,41 @@ type SearchInput = {
   latitude?: number;
   longitude?: number;
   radiusKm?: number;
+  minPricePaise?: number;
+  maxPricePaise?: number;
+  sort?: SearchSort;
+  availableOnly?: boolean;
 };
 
 const findMachines = async (input: SearchInput) => {
   const where: Prisma.MachineWhereInput = {
-    isActive: true,
+    isActive: input.availableOnly === false ? undefined : true,
     ...(input.category ? { category: input.category } : {}),
     ...(input.q
-      ? { name: { contains: input.q, mode: "insensitive" } }
+      ? {
+          OR: [
+            { name: { contains: input.q, mode: "insensitive" } },
+            { description: { contains: input.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+    ...(input.minPricePaise !== undefined || input.maxPricePaise !== undefined
+      ? {
+          dailyRate: {
+            ...(input.minPricePaise !== undefined ? { gte: input.minPricePaise } : {}),
+            ...(input.maxPricePaise !== undefined ? { lte: input.maxPricePaise } : {}),
+          },
+        }
       : {}),
   };
+
   const records = await prisma.machine.findMany({
     where,
     include: {
       images: { where: { isPrimary: true }, take: 1 },
       locations: { orderBy: { createdAt: "desc" }, take: 1 },
       owner: { select: { id: true, name: true, trustScore: true } },
+      bookings: { select: { ratings: { select: { rating: true } } } },
     },
     take: 100,
     orderBy: { id: "desc" },
@@ -32,42 +52,56 @@ const findMachines = async (input: SearchInput) => {
 
   type SearchResult = ReturnType<typeof machineToSummary> & {
     distanceKm?: number;
+    rankingScore?: number;
+    ratingCount?: number;
   };
+
   const machines: SearchResult[] = records.map((record) => {
     const machine = machineToSummary(record);
-    if (input.latitude === undefined || !machine.location) {
-      return machine;
+    const ratings = record.bookings.flatMap((b) => b.ratings.map((r) => r.rating));
+    const ratingCount = ratings.length;
+    const avgRating = ratingCount
+      ? ratings.reduce((sum, r) => sum + r, 0) / ratingCount
+      : machine.ownerTrustScore;
+    const base: SearchResult = { ...machine, ratingCount, ownerTrustScore: avgRating };
+    if (input.latitude === undefined || input.longitude === undefined || !machine.location) {
+      return base;
     }
     return {
-      ...machine,
+      ...base,
       distanceKm: geo.haversine(
         input.latitude,
-        input.longitude!,
+        input.longitude,
         machine.location.latitude,
         machine.location.longitude,
       ),
     };
   });
 
-  const filtered =
+  const withinRadius =
     input.radiusKm === undefined
       ? machines
-      : machines.filter(
-          (machine) =>
-            machine.distanceKm !== undefined &&
-            machine.distanceKm <= input.radiusKm!,
-        );
-  if (input.latitude !== undefined) {
-    filtered.sort(
-      (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
-    );
-  }
-  return filtered;
+      : machines.filter((m) => m.distanceKm !== undefined && m.distanceKm <= input.radiusKm!);
+
+  const sort = input.sort ?? "best";
+  const effectiveSort: SearchSort =
+    sort === "nearest" && input.latitude === undefined ? "best" : sort;
+
+  return rankMachines(
+    withinRadius.map((m) => ({
+      ...m,
+      pricePaise: m.dailyRate,
+      rating: m.ownerTrustScore,
+      ratingCount: m.ratingCount ?? 0,
+      isAvailable: m.status === "ACTIVE",
+    })),
+    { sort: effectiveSort },
+  );
 };
 
 export const searchService = {
   async suggest(input: { q: string; category?: MachineCategory }) {
-    const machines = await findMachines(input);
+    const machines = await findMachines({ ...input, sort: "best" });
     return { machines: machines.slice(0, 8) };
   },
 
