@@ -280,39 +280,63 @@ For hosted deployment instructions, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 ### Requirements
 
 - Node.js 20+
-- Docker
+- Docker Desktop (running)
 - Git
 
-### Run locally
+### Run locally (Windows PowerShell)
 
-```bash
+```powershell
 # 1. Clone and enter the project
 git clone <repo-url> agrishare
-cd agrishare
+Set-Location agrishare
 
-# 2. Create environment files
-cp .env.example .env
-cp .env.example server/.env
+# 2. Start PostgreSQL (start Docker Desktop first)
+docker compose up -d db
+```
 
-# 3. Start PostgreSQL
-docker compose up -d
+Create `server\.env` (for example, with `notepad server\.env`) and add these
+local development settings. Replace the sample JWT secret before using the app
+outside your local machine.
 
-# 4. Install and start the server
-cd server
+```dotenv
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/agri_share
+JWT_SECRET=agrishare-local-development-secret-change-before-deploy
+JWT_EXPIRES_IN=1d
+PORT=3000
+CLIENT_URL=http://localhost:5173
+UPLOAD_DIR=./uploads
+MOCK_PAYMENTS_ENABLED=false
+```
+
+In the first PowerShell terminal, install and start the API:
+
+```powershell
+Set-Location server
 npm install
 npx prisma migrate dev
+npm run db:seed
 npm run dev
 ```
 
-In a second terminal, start the client:
+In a second PowerShell terminal, start the frontend:
 
-```bash
-cd client
+```powershell
+Set-Location client
 npm install
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
 
-Open [http://localhost:5173](http://localhost:5173).
+Keep both terminal windows open. Open [http://localhost:5173](http://localhost:5173);
+the API runs at `http://localhost:3000`.
+
+### If localhost refuses to connect
+
+The frontend and API are development servers; they stop when their terminal
+windows close or the computer restarts. Start Docker Desktop, then run
+`docker compose up -d db` from the project root. Restart the API with
+`npm run dev` from `server`, and restart the frontend with
+`npm run dev -- --host 127.0.0.1` from `client`. Keep both terminals open while
+using the app.
 
 ## Install as an App
 
