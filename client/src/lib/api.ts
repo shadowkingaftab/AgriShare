@@ -2,6 +2,7 @@ export type User = { id: number; name: string | null; email: string; role: "FARM
 export type Machine = { id: number; name: string; category: string; description?: string | null; dailyRate: number; ownerId: number; ownerName: string | null; ownerTrustScore: number; status: "ACTIVE" | "INACTIVE"; imageUrl: string | null; location: { latitude: number; longitude: number } | null; distanceKm?: number; ratingCount?: number; rankingScore?: number };
 export type Booking = { id: number; machineId: number; machineName: string; machineOwnerId: number; machineOwnerName: string | null; BookerName: string; startTime: string; endTime: string; purpose: string | null; status: string; totalPaid: number; lateFee: number; createdAt: string };
 export type Wallet = { id: number; userId: number; balance: number; totalTopup: number; totalSpent: number; ledger?: { id: number; type: string; amount: number; description: string | null; createdAt: string }[] };
+export type SearchResponse = { machines: Machine[]; total?: number; page?: number; limit?: number; hasMore?: boolean };
 
 const API = (import.meta.env.VITE_API_URL?.trim() || (import.meta.env.DEV ? "http://localhost:3000" : "")).replace(/\/+$/, "");
 export class ApiError extends Error { status: number; code?: string; constructor(message: string, status: number, code?: string){ super(message); this.status=status; this.code=code; } }
@@ -27,7 +28,7 @@ export const api = {
   login: async (body: {email:string;password:string}) => { const r = await req<{token:string;user:User}>("/auth/login",{method:"POST",body:JSON.stringify(body)}); localStorage.setItem("agrishare_token", r.token); return r.user; },
   me: () => req<User>("/auth/me"),
   logout: () => { localStorage.removeItem("agrishare_token"); },
-  search: (p: Record<string, string|number|undefined>) => { const q=new URLSearchParams(); Object.entries(p).forEach(([k,v])=>{ if(v!==undefined && v!=="") q.set(k,String(v)); }); const s=q.toString(); return req<{machines:Machine[]}>(`/search${s?`?${s}`:""}`); },
+  search: (p: Record<string, string|number|undefined>) => { const q=new URLSearchParams(); Object.entries(p).forEach(([k,v])=>{ if(v!==undefined && v!=="") q.set(k,String(v)); }); const s=q.toString(); return req<SearchResponse>(`/search${s?`?${s}`:""}`); },
   myMachines: () => req<Machine[]>("/machines/mine"),
   getMachine: (id:number) => req<Machine>(`/machines/${id}`),
   createMachine: (body: any) => req<Machine>("/machines", {method:"POST", body: JSON.stringify(body)}),

@@ -1,4 +1,3 @@
-
 {
   "name": "agri-share-server",
   "version": "1.0.0",
@@ -9,6 +8,7 @@
     "build": "node ./node_modules/prisma/build/index.js generate && tsc -p tsconfig.json && node -e \"require('node:fs').cpSync('src/generated/prisma','dist/src/generated/prisma',{recursive:true})\"",
     "start": "node ./node_modules/prisma/build/index.js migrate deploy && node dist/src/server.js",
     "db:seed": "node ./node_modules/prisma/build/index.js db seed",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
     "test": "vitest run",
     "lint": "eslint ."
   },

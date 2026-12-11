@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { api, formatRupees, machineImage, categoryLabel } from "../lib/api";
+import { api, formatRupees, categoryLabel } from "../lib/api";
 import type { Machine } from "../lib/api";
 
 declare const L: any;
@@ -23,7 +23,7 @@ function MapView({ machines, selected, onSelect }: { machines: Machine[]; select
   useEffect(() => {
     if (typeof L === "undefined") return;
     if (!ref.current) {
-      const map = L.map(elId, { scrollWheelZoom: true }).setView([20.5937,78.9629], 5);
+      const map = L.map(elId, { scrollWheelZoom: true }).setView([15.6,75.1], 7); // North Karnataka
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
       ref.current = { map, cluster: null, markers: {} };
     }
@@ -66,6 +66,9 @@ export function BrowsePage() {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<number|null>(null);
   const [locMsg, setLocMsg] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
   const load = () => {
     setLoading(true); setError("");
@@ -76,14 +79,17 @@ export function BrowsePage() {
       radiusKm: loc ? (radiusKm || undefined) : undefined,
       latitude: loc?.lat,
       longitude: loc?.lng,
-    }).then(r => { setMachines(r.machines); if(r.machines[0]) setSelected(r.machines[0].id); })
+      page,
+      limit: 24,
+    }).then(r => { setMachines(r.machines); setTotal(r.total ?? r.machines.length); setHasMore(!!r.hasMore); if(r.machines[0]) setSelected(r.machines[0].id); })
       .catch(e => setError(e instanceof Error ? e.message : "Failed to load"))
       .finally(()=>setLoading(false));
   };
 
-  useEffect(() => { load(); }, [category, sort, loc, radiusKm]);
+  useEffect(() => { setPage(1); }, [category, sort, loc, radiusKm]);
+  useEffect(() => { load(); }, [category, sort, loc, radiusKm, page]);
 
-  const onSubmit = (e: React.FormEvent) => { e.preventDefault(); const next = new URLSearchParams(); if(q) next.set("q",q); if(category) next.set("category",category); if(sort) next.set("sort",sort); setSp(next); load(); };
+  const onSubmit = (e: React.FormEvent) => { e.preventDefault(); const next = new URLSearchParams(); if(q) next.set("q",q); if(category) next.set("category",category); if(sort) next.set("sort",sort); setSp(next); setPage(1); load(); };
   const useLocation = () => {
     if (!navigator.geolocation) { setLocMsg("Geolocation not supported."); return; }
     setLocMsg(t("search.locating"));
@@ -93,8 +99,6 @@ export function BrowsePage() {
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
-
-  const selectedMachine = useMemo(()=>machines.find(m=>m.id===selected) || null, [machines, selected]);
 
   return (
     <div className="page-pad">
@@ -139,7 +143,7 @@ export function BrowsePage() {
             <MapView machines={machines} selected={selected} onSelect={setSelected} />
           </div>
           <div className="map-side">
-            <h2 style={{fontSize:"1.1rem", marginBottom:12}}>Results ({machines.length})</h2>
+            <h2 style={{fontSize:"1.1rem", marginBottom:12}}>Results ({total})</h2>
             {!loading && machines.length === 0 && <p className="notice">{t("listing.noResults")}</p>}
             {machines.map(m => (
               <div key={m.id} className={`map-list-item ${selected===m.id?"active":""}`} onClick={()=>setSelected(m.id)} role="button" tabIndex={0} onKeyDown={(e)=>{if(e.key==="Enter") setSelected(m.id);}}>
@@ -149,21 +153,15 @@ export function BrowsePage() {
                 <div style={{marginTop:8}}><Link className="btn btn-secondary btn-small" to={`/machines/${m.id}`}>View / Book</Link></div>
               </div>
             ))}
+            <div className="row" style={{marginTop:12}}>
+              <button className="btn btn-secondary btn-small" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Prev</button>
+              <span className="muted">Page {page}</span>
+              <button className="btn btn-secondary btn-small" disabled={!hasMore} onClick={()=>setPage(p=>p+1)}>Next</button>
+            </div>
           </div>
         </div>
-
-        {selectedMachine && (
-          <div className="card card-pad" style={{marginTop:24, display:"flex", gap:20, alignItems:"center", flexWrap:"wrap"}}>
-            <img src={machineImage(selectedMachine.category, selectedMachine.imageUrl)} alt={selectedMachine.name} style={{width:160,height:110,objectFit:"cover",borderRadius:10}} />
-            <div style={{flex:1}}>
-              <p className="eyebrow">SELECTED</p>
-              <h3 style={{margin:"6px 0"}}>{selectedMachine.name}</h3>
-              <p className="muted">{formatRupees(selectedMachine.dailyRate)}{t("listing.perHour")} · ★ {selectedMachine.ownerTrustScore.toFixed(1)} {typeof selectedMachine.distanceKm==="number" ? ` · ${selectedMachine.distanceKm.toFixed(1)} km away` : ""}</p>
-            </div>
-            <Link className="btn btn-primary" to={`/machines/${selectedMachine.id}`}>Open listing</Link>
-          </div>
-        )}
       </div>
     </div>
   );
 }
+

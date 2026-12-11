@@ -14,6 +14,12 @@ type SearchInput = {
   maxPricePaise?: number;
   sort?: SearchSort;
   availableOnly?: boolean;
+  page?: number;
+  limit?: number;
+  minLat?: number;
+  maxLat?: number;
+  minLng?: number;
+  maxLng?: number;
 };
 
 const findMachines = async (input: SearchInput) => {
@@ -36,8 +42,23 @@ const findMachines = async (input: SearchInput) => {
           },
         }
       : {}),
+    ...(input.minLat !== undefined && input.maxLat !== undefined && input.minLng !== undefined && input.maxLng !== undefined
+      ? {
+          locations: {
+            some: {
+              latitude: { gte: input.minLat, lte: input.maxLat },
+              longitude: { gte: input.minLng, lte: input.maxLng },
+            },
+          },
+        }
+      : {}),
   };
 
+  const limit = Math.min(50, Math.max(1, input.limit ?? 24));
+  const page = Math.max(1, input.page ?? 1);
+
+  // For ranking we need a bounded candidate set. Pull up to 500 matching candidates, rank, then paginate.
+  const candidateTake = 500;
   const records = await prisma.machine.findMany({
     where,
     include: {
@@ -46,7 +67,7 @@ const findMachines = async (input: SearchInput) => {
       owner: { select: { id: true, name: true, trustScore: true } },
       bookings: { select: { ratings: { select: { rating: true } } } },
     },
-    take: 100,
+    take: candidateTake,
     orderBy: { id: "desc" },
   });
 
@@ -87,7 +108,7 @@ const findMachines = async (input: SearchInput) => {
   const effectiveSort: SearchSort =
     sort === "nearest" && input.latitude === undefined ? "best" : sort;
 
-  return rankMachines(
+  const ranked = rankMachines(
     withinRadius.map((m) => ({
       ...m,
       pricePaise: m.dailyRate,
@@ -97,15 +118,26 @@ const findMachines = async (input: SearchInput) => {
     })),
     { sort: effectiveSort },
   );
+
+  const total = ranked.length;
+  const start = (page - 1) * limit;
+  const paged = ranked.slice(start, start + limit);
+  return {
+    machines: paged,
+    total,
+    page,
+    limit,
+    hasMore: start + paged.length < total,
+  };
 };
 
 export const searchService = {
   async suggest(input: { q: string; category?: MachineCategory }) {
-    const machines = await findMachines({ ...input, sort: "best" });
-    return { machines: machines.slice(0, 8) };
+    const result = await findMachines({ ...input, sort: "best", page: 1, limit: 8 });
+    return { machines: result.machines };
   },
 
   async search(input: SearchInput) {
-    return { machines: await findMachines(input) };
+    return findMachines(input);
   },
 };
