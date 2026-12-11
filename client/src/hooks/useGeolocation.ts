@@ -1,1 +1,0 @@
-export const useGeolocation = () => ({ latitude: null, longitude: null, loading: false });

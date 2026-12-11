@@ -1,11 +1,14 @@
 import { createRoot } from "react-dom/client";
-import App from "./App";
-import "./index.css";
+import { BrowserRouter } from "react-router-dom";
+import { App } from "./app/App";
+import "./i18n";
+import "./styles.css";
 
-const rootElement = document.getElementById("root");
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing root element");
 
-if (!rootElement) {
-  throw new Error("Missing root element");
-}
-
-createRoot(rootElement).render(<App />);
+createRoot(root).render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>,
+);

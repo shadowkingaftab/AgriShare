@@ -40,6 +40,17 @@ export type MachineInput = {
 };
 
 export const machinesService = {
+  async getById(machineId: number) {
+    const machine = await prisma.machine.findUnique({
+      where: { id: machineId },
+      include: machineInclude,
+    });
+    if (!machine || !machine.isActive) {
+      throw new ApiError("machine.notFound", "Machine not found", 404);
+    }
+    return machineToSummary(machine);
+  },
+
   async create(ownerId: number, input: MachineInput) {
     const { latitude, longitude, isAvailable = true, ...machineData } = input;
     const machine = await prisma.machine.create({

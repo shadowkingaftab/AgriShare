@@ -4,6 +4,9 @@ import { asyncHandler } from "../../utils/asyncHandler";
 import { machinesService } from "./service";
 
 export const machinesController = {
+  getMachine: asyncHandler(async (req: Request, res: Response) => {
+    res.json(await machinesService.getById(Number(req.params.id)));
+  }),
   createMachine: asyncHandler(async (req: Request, res: Response) => {
     res.status(201).json(
       await machinesService.create(getAuthenticatedUserId(req), req.body),
