@@ -33,8 +33,6 @@ function mulberry32(seed: number) {
   };
 }
 const rand = mulberry32(20261212);
-const int = (min: number, max: number) => Math.floor(rand() * (max - min + 1)) + min;
-const float = (min: number, max: number) => min + rand() * (max - min);
 
 type Area = { name: string; lat: number; lng: number; spread: number };
 const areas: Area[] = [
@@ -112,9 +110,36 @@ const conditions = ["Good", "Excellent", "Fair", "Good", "Excellent"];
 const localNames: Record<string, string> = { Tractor: "ಟ್ರಾಕ್ಟರ್ / ट्रॅक्टर", "Combine Harvester": "हार्वेस्टर / ಕೊಯ್ಲು ಯಂತ್ರ", Rotavator: "ರೋಟವೇಟರ್ / रोटाव्हेटर", Plough: "ನೇಗಿಲು / नांगर", "Seed Drill": "ಬಿತ್ತನೆ ಯಂತ್ರ / पेरणी यंत्र", Sprayer: "ಸಿಂಪಡಿಸುವ ಯಂತ್ರ / फवारणी", "Irrigation Pump": "ಪಂಪ್ / पंप", Thresher: "ಮೆಕ್ಕೆ ಯಂತ್ರ / मळणी यंत्र", "Power Tiller": "ಪವರ್ ಟಿಲ್ಲರ್ / पॉवर टिलर", Trailer: "ಟ್ರೈಲರ್ / ट्रेलर" };
 
 const TOTAL = 500; // 500 deterministic demo listings (user requested 500 instead of 2500)
+const DEMO_ADMIN_EMAIL = "demo.admin@agrishare.local";
+const DEMO_ADMIN_NAME = "AgriShare Demo Admin";
+const DEMO_INITIAL_BALANCE_PAISE = 10_000_000; // ₹1,00,000
+const DEMO_LEDGER_DESCRIPTION = "DEMO_CREDIT: initial demo wallet balance";
 
 async function main() {
-  const ownerIds: number[] = [];
+  // 1) Demo admin (single sign-in account)
+  const adminPasswordHash = await bcrypt.hash("AgriShareDemo!2026", 12);
+  const admin = await prisma.user.upsert({
+    where: { email: DEMO_ADMIN_EMAIL },
+    update: { name: DEMO_ADMIN_NAME, role: Role.ADMIN, suspendedAt: null },
+    create: { email: DEMO_ADMIN_EMAIL, name: DEMO_ADMIN_NAME, role: Role.ADMIN, passwordHash: adminPasswordHash, trustScore: 5 },
+    select: { id: true },
+  });
+
+  const adminWallet = await prisma.wallet.upsert({
+    where: { userId: admin.id },
+    update: {},
+    create: { userId: admin.id, balance: 0, totalTopup: 0, totalSpent: 0 },
+  });
+  const existingCredit = await prisma.ledgerEntry.findFirst({ where: { walletId: adminWallet.id, description: DEMO_LEDGER_DESCRIPTION } });
+  if (!existingCredit) {
+    await prisma.$transaction([
+      prisma.wallet.update({ where: { id: adminWallet.id }, data: { balance: { increment: DEMO_INITIAL_BALANCE_PAISE }, totalTopup: { increment: DEMO_INITIAL_BALANCE_PAISE } } }),
+      prisma.ledgerEntry.create({ data: { walletId: adminWallet.id, type: "TOPUP" as any, amount: DEMO_INITIAL_BALANCE_PAISE, description: DEMO_LEDGER_DESCRIPTION } }),
+    ]);
+  }
+
+  // 2) Owners (deterministic) - demo admin also owns inventory so single-account demo works
+  const ownerIds: number[] = [admin.id];
   for (const o of owners) {
     const u = await prisma.user.upsert({
       where: { email: o.email },
@@ -127,6 +152,7 @@ async function main() {
 
   let created = 0;
   let updated = 0;
+  const seededMachineIds: number[] = [];
   for (let i = 0; i < TOTAL; i++) {
     const t = templates[i % templates.length];
     const area = areas[i % areas.length];
@@ -164,21 +190,78 @@ async function main() {
         prisma.machineImage.deleteMany({ where: { machineId: existing.id } }),
         prisma.machineImage.create({ data: { machineId: existing.id, url: t.image, isPrimary: true, width: 1200, height: 800 } }),
       ]);
+      seededMachineIds.push(existing.id);
       updated++;
     } else {
-      await prisma.machine.create({
+      const createdMachine = await prisma.machine.create({
         data: {
           ...data,
           locations: { create: { latitude: lat, longitude: lng } },
           availabilities: { create: { isAvailable: available, startsAt: new Date("2026-01-01T00:00:00Z") } },
           images: { create: { url: t.image, isPrimary: true, width: 1200, height: 800 } },
         },
+        select: { id: true },
       });
+      seededMachineIds.push(createdMachine.id);
       created++;
     }
   }
 
-  console.log(JSON.stringify({ ok: true, total: TOTAL, created, updated, owners: ownerIds.length, areas: areas.length, note: "Demo seed uses deterministic synthetic data. Images are local project SVG placeholders (see docs/IMAGE_ATTRIBUTION.md); real licensed photos not downloaded in this pass." }, null, 2));
+  // 3) Deterministic synthetic demo bookings (so admin can inspect/manage without other users)
+  // Use a demo renter user (not the admin) for realism; admin manages from admin dashboard.
+  const demoRenter = await prisma.user.upsert({
+    where: { email: "demo-renter@agrishare.demo" },
+    update: { name: "Demo Farmer", role: Role.FARMER },
+    create: { email: "demo-renter@agrishare.demo", name: "Demo Farmer", role: Role.FARMER, passwordHash: await bcrypt.hash("DemoFarmer!12345", 10), wallets: { create: { balance: 500000, totalTopup: 500000, totalSpent: 0 } } as any },
+    select: { id: true },
+  });
+  const renterWallet = await prisma.wallet.upsert({ where: { userId: demoRenter.id }, update: {}, create: { userId: demoRenter.id, balance: 500000, totalTopup: 500000, totalSpent: 0 } });
+
+  // Clean previous demo bookings created by this script (idempotent) - identified by purpose prefix
+  await prisma.booking.deleteMany({ where: { purpose: { startsWith: "DEMO_BOOKING:" } } });
+
+  const now = new Date();
+  const demoBookings = [
+    { offsetH: 24, durH: 4, status: "PENDING", machineIdx: 0 },
+    { offsetH: 48, durH: 6, status: "CONFIRMED", machineIdx: 1 },
+    { offsetH: -6, durH: 4, status: "ACTIVE", machineIdx: 2 },
+    { offsetH: -72, durH: 5, status: "COMPLETED", machineIdx: 3 },
+    { offsetH: 72, durH: 3, status: "PENDING", machineIdx: 4 },
+  ];
+  for (let i = 0; i < demoBookings.length; i++) {
+    const b = demoBookings[i];
+    const machineId = seededMachineIds[b.machineIdx];
+    if (!machineId) continue;
+    const m = await prisma.machine.findUnique({ where: { id: machineId }, select: { dailyRate: true } });
+    const startTime = new Date(now.getTime() + b.offsetH * 3600_000);
+    const endTime = new Date(startTime.getTime() + b.durH * 3600_000);
+    const totalPaid = (m?.dailyRate ?? 50000) * b.durH;
+    await prisma.booking.create({
+      data: {
+        machineId,
+        userId: demoRenter.id,
+        startTime,
+        endTime,
+        status: b.status as any,
+        purpose: `DEMO_BOOKING:${i + 1}`,
+        totalPaid,
+        lateFee: b.status === "COMPLETED" ? 0 : 0,
+      },
+    });
+  }
+
+  const finalAdminWallet = await prisma.wallet.findUnique({ where: { userId: admin.id }, select: { balance: true, totalTopup: true } });
+  const machineCount = await prisma.machine.count({ where: { seedKey: { startsWith: "demo-nk-" } } });
+
+  console.log(JSON.stringify({
+    ok: true,
+    demoAdmin: { email: DEMO_ADMIN_EMAIL, userId: admin.id, walletBalancePaise: finalAdminWallet?.balance ?? 0, walletBalanceRupees: ((finalAdminWallet?.balance ?? 0) / 100) },
+    machines: { total: TOTAL, created, updated, dbCountDemoNk: machineCount },
+    owners: ownerIds.length,
+    areas: areas.length,
+    demoBookingsCreated: demoBookings.length,
+    note: "Demo seed is deterministic/idempotent. Admin wallet credited once (DEMO_CREDIT). Images are local SVG placeholders (see docs/IMAGE_ATTRIBUTION.md)."
+  }, null, 2));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(async () => { await prisma.$disconnect(); });

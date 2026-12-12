@@ -10,6 +10,9 @@ export const adminController = {
   getUsers: asyncHandler(async (_req: Request, res: Response) => {
     res.json(await adminService.getUsers());
   }),
+  getBookings: asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await adminService.getBookings());
+  }),
   suspendUser: asyncHandler(async (req: Request, res: Response) => {
     res.json(
       await adminService.suspendUser(

@@ -21,14 +21,37 @@ import { paymentsRoutes } from "./modules/payments/routes";
 
 const app = express();
 const allowedOrigins = env.CLIENT_URL.split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
+
+const isAllowedOrigin = (origin: string) => {
+  if (allowedOrigins.includes(origin)) return true;
+  // Allow Vercel preview deployments for the configured project domains when a vercel.app origin is explicitly intended.
+  // Keep allowlist explicit via CLIENT_URL; do not allow arbitrary origins.
+  try {
+    const url = new URL(origin);
+    return allowedOrigins.some((allowed) => {
+      if (!allowed.includes("*")) return false;
+      // Support simple wildcard like https://*.vercel.app
+      const [scheme, hostPattern] = allowed.split("://");
+      if (!scheme || !hostPattern) return false;
+      if (url.protocol !== `${scheme}:`) return false;
+      if (hostPattern.startsWith("*.")) {
+        const suffix = hostPattern.slice(1); // .vercel.app
+        return url.host.endsWith(suffix) && url.host.length > suffix.length;
+      }
+      return false;
+    });
+  } catch {
+    return false;
+  }
+};
 
 app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || isAllowedOrigin(origin)) {
         callback(null, true);
         return;
       }

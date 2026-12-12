@@ -15,6 +15,10 @@ export const authController = {
     res.json(await authService.login(email, password));
   }),
 
+  demoLogin: asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await authService.demoLogin());
+  }),
+
   requestOtp: asyncHandler(async (req: Request, res: Response) => {
     const result = await otpAuthService.requestOtp(req.body);
     res.json(result);

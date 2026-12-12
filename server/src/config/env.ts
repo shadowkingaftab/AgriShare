@@ -15,6 +15,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   CLIENT_URL: z.string().default("http://localhost:5173"),
   UPLOAD_DIR: z.string().default("./uploads"),
+  DEMO_MODE: bool(false),
 
   // Payments
   MOCK_PAYMENTS_ENABLED: bool(false),

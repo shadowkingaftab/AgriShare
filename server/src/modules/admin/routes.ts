@@ -11,6 +11,7 @@ const router = Router();
 router.use(requireAuth, roleMiddleware([Role.ADMIN]));
 router.get("/overview", adminController.getOverview);
 router.get("/users", adminController.getUsers);
+router.get("/bookings", adminController.getBookings);
 router.post(
   "/users/:id/suspend",
   validateParams(adminUserIdSchema),

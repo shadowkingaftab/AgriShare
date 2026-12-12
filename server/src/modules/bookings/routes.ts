@@ -11,16 +11,16 @@ const router = Router();
 router.use(requireAuth);
 router.post("/", validateBody(createBookingSchema), bookingsController.createBooking);
 router.get("/mine", bookingsController.getMyBookings);
-router.get("/requests", roleMiddleware([Role.OWNER]), bookingsController.getRequests);
+router.get("/requests", roleMiddleware([Role.OWNER, Role.ADMIN]), bookingsController.getRequests);
 router.patch(
   "/:id/accept",
-  roleMiddleware([Role.OWNER]),
+  roleMiddleware([Role.OWNER, Role.ADMIN]),
   validateParams(bookingParamsSchema),
   bookingsController.acceptBooking,
 );
 router.patch(
   "/:id/reject",
-  roleMiddleware([Role.OWNER]),
+  roleMiddleware([Role.OWNER, Role.ADMIN]),
   validateParams(bookingParamsSchema),
   bookingsController.rejectBooking,
 );

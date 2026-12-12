@@ -10,6 +10,7 @@ const otpLimiter = rateLimit(10, 15 * 60_000);
 
 router.post("/register", validateBody(registerSchema), authController.register);
 router.post("/login", validateBody(loginSchema), authController.login);
+router.post("/demo", authController.demoLogin);
 router.post("/otp/request", otpLimiter, validateBody(otpRequestSchema), authController.requestOtp);
 router.post("/otp/verify", otpLimiter, validateBody(otpVerifySchema), authController.verifyOtp);
 router.get("/me", requireAuth, authController.getMe);

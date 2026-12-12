@@ -13,23 +13,23 @@ import {
 
 const router = Router();
 
-router.get("/mine", requireAuth, roleMiddleware([Role.OWNER]), machinesController.getMyMachines);
-router.get("/mine/list", requireAuth, roleMiddleware([Role.OWNER]), machinesController.getMyMachines);
-router.post("/", requireAuth, roleMiddleware([Role.OWNER]), validateBody(createMachineSchema), machinesController.createMachine);
+router.get("/mine", requireAuth, roleMiddleware([Role.OWNER, Role.ADMIN]), machinesController.getMyMachines);
+router.get("/mine/list", requireAuth, roleMiddleware([Role.OWNER, Role.ADMIN]), machinesController.getMyMachines);
+router.post("/", requireAuth, roleMiddleware([Role.OWNER, Role.ADMIN]), validateBody(createMachineSchema), machinesController.createMachine);
 router.get("/:id", validateParams(machineIdSchema), machinesController.getMachine);
 router.patch(
   "/:id",
   requireAuth,
-  roleMiddleware([Role.OWNER]),
+  roleMiddleware([Role.OWNER, Role.ADMIN]),
   validateParams(machineIdSchema),
   validateBody(updateMachineSchema),
   machinesController.updateMachine,
 );
-router.delete("/:id", requireAuth, roleMiddleware([Role.OWNER]), validateParams(machineIdSchema), machinesController.deleteMachine);
+router.delete("/:id", requireAuth, roleMiddleware([Role.OWNER, Role.ADMIN]), validateParams(machineIdSchema), machinesController.deleteMachine);
 router.post(
   "/:id/availability",
   requireAuth,
-  roleMiddleware([Role.OWNER]),
+  roleMiddleware([Role.OWNER, Role.ADMIN]),
   validateParams(machineIdSchema),
   validateBody(updateAvailabilitySchema),
   machinesController.updateAvailability,
