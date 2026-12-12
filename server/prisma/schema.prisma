@@ -65,15 +65,17 @@ enum NotificationType {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  name         String?
-  email        String    @unique
-  passwordHash String
-  role         Role      @default(FARMER)
-  trustScore   Float     @default(5.0)
-  suspendedAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id             Int       @id @default(autoincrement())
+  name           String?
+  email          String    @unique
+  phone          String?   @unique
+  phoneVerifiedAt DateTime?
+  passwordHash   String
+  role           Role      @default(FARMER)
+  trustScore     Float     @default(5.0)
+  suspendedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   bookings       Booking[]       @relation("Bookings")
   wallets        Wallet[]        @relation("Wallets")
@@ -82,6 +84,29 @@ model User {
   notifications  Notification[]  @relation("Notifications")
   machines       Machine[]       @relation("MachineOwners")
   ratings        Rating[]        @relation("Ratings")
+  otpCodes       OtpCode[]       @relation("UserOtps")
+}
+
+enum OtpPurpose {
+  LOGIN
+  REGISTER
+}
+
+model OtpCode {
+  id          Int        @id @default(autoincrement())
+  phone       String
+  codeHash    String
+  purpose     OtpPurpose
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  createdAt   DateTime   @default(now())
+  userId      Int?
+  user        User?      @relation("UserOtps", fields: [userId], references: [id])
+
+  @@index([phone, purpose, createdAt])
+  @@index([expiresAt])
 }
 
 model Machine {

@@ -1,8 +1,9 @@
-export type User = { id: number; name: string | null; email: string; role: "FARMER" | "OWNER" | "ADMIN"; trustScore: number; createdAt: string };
+export type User = { id: number; name: string | null; email?: string | null; phone?: string | null; phoneVerifiedAt?: string | null; role: "FARMER" | "OWNER" | "ADMIN"; trustScore: number; createdAt: string };
 export type Machine = { id: number; name: string; category: string; description?: string | null; dailyRate: number; ownerId: number; ownerName: string | null; ownerTrustScore: number; status: "ACTIVE" | "INACTIVE"; imageUrl: string | null; location: { latitude: number; longitude: number } | null; distanceKm?: number; ratingCount?: number; rankingScore?: number };
 export type Booking = { id: number; machineId: number; machineName: string; machineOwnerId: number; machineOwnerName: string | null; BookerName: string; startTime: string; endTime: string; purpose: string | null; status: string; totalPaid: number; lateFee: number; createdAt: string };
 export type Wallet = { id: number; userId: number; balance: number; totalTopup: number; totalSpent: number; ledger?: { id: number; type: string; amount: number; description: string | null; createdAt: string }[] };
 export type SearchResponse = { machines: Machine[]; total?: number; page?: number; limit?: number; hasMore?: boolean };
+export type OtpRequestResult = { ok:boolean; phone:string; purpose:"LOGIN"|"REGISTER"; expiresInSeconds:number; resendAfterSeconds:number; provider:string; delivery:string; devMode:boolean };
 
 const API = (import.meta.env.VITE_API_URL?.trim() || (import.meta.env.DEV ? "http://localhost:3000" : "")).replace(/\/+$/, "");
 export class ApiError extends Error { status: number; code?: string; constructor(message: string, status: number, code?: string){ super(message); this.status=status; this.code=code; } }
@@ -26,6 +27,8 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   register: (body: {name:string;email:string;password:string;role:"FARMER"|"OWNER"}) => req<User>("/auth/register", {method:"POST", body: JSON.stringify(body)}),
   login: async (body: {email:string;password:string}) => { const r = await req<{token:string;user:User}>("/auth/login",{method:"POST",body:JSON.stringify(body)}); localStorage.setItem("agrishare_token", r.token); return r.user; },
+  requestOtp: (body:{phone:string;purpose:"LOGIN"|"REGISTER"}) => req<OtpRequestResult>("/auth/otp/request",{method:"POST",body:JSON.stringify(body)}),
+  verifyOtp: async (body:{phone:string;code:string;purpose:"LOGIN"|"REGISTER";name?:string;role?:"FARMER"|"OWNER"}) => { const r = await req<{token:string;user:User}>("/auth/otp/verify",{method:"POST",body:JSON.stringify(body)}); localStorage.setItem("agrishare_token", r.token); return r.user; },
   me: () => req<User>("/auth/me"),
   logout: () => { localStorage.removeItem("agrishare_token"); },
   search: (p: Record<string, string|number|undefined>) => { const q=new URLSearchParams(); Object.entries(p).forEach(([k,v])=>{ if(v!==undefined && v!=="") q.set(k,String(v)); }); const s=q.toString(); return req<SearchResponse>(`/search${s?`?${s}`:""}`); },
